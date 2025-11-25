@@ -1,51 +1,65 @@
 import React, { useRef, useMemo } from 'react';
+import { useFrame } from '@react-three/fiber';
 import { Instances, Instance } from '@react-three/drei';
-import { Group, Color } from 'three';
+import { Group, Color, Mesh } from 'three';
 
 export const DataScene: React.FC = () => {
   const groupRef = useRef<Group>(null);
 
-  // Generate a "Digital Terrain" Voxel Grid
+  // Configuration
+  const gridSize = 20;
+  const cubeSize = 1.5;
+  const gap = 0.1;
+  const step = cubeSize + gap;
+
   const cubes = useMemo(() => {
     const c = [];
-    const gridSizeX = 36; // Wider horizontally
-    const gridSizeZ = 18; // Standard depth
-    const minBase = -5; // Depth of the voxel ground
+    
+    // Center the grid
+    const offset = (gridSize * step) / 2;
 
-    for (let x = -gridSizeX; x <= gridSizeX; x++) {
-      for (let z = -gridSizeZ; z <= gridSizeZ; z++) {
-        // Terrain Noise Math for Hills
-        const scale1 = 0.12;
-        const scale2 = 0.05;
+    for (let x = 0; x < gridSize; x++) {
+      for (let z = 0; z < gridSize; z++) {
         
-        // Height calculation
-        const heightNoise = Math.sin(x * scale1) * Math.cos(z * scale1) * 4 
-                          + Math.cos(x * scale2 + z * scale2) * 2;
+        // World X/Z positions
+        const wx = (x * step) - offset;
+        const wz = (z * step) - offset;
+
+        // Height Logic: "Lower in front, taller at back"
+        // Assuming 'Back' is positive Z here relative to the grid rotation
+        const rowFactor = z / gridSize; // 0 to 1
+        const baseHeight = 2;
+        const rampHeight = rowFactor * 12; // Ramp up to 12 blocks high at the back
+        const randomVariation = Math.floor(Math.random() * 3); 
         
-        const surfaceY = Math.floor(heightNoise); // Snap to integer for voxel look
+        const height = Math.floor(baseHeight + rampHeight + randomVariation);
 
-        // Create a column for this x,z coordinate to ensure "solid" ground (no gaps)
-        for (let y = minBase; y <= surfaceY; y++) {
-             let colorHex = '#064e3b'; 
-             
-             // Surface Color Logic based on height
-             if (y === surfaceY) {
-                 if (y > 3) colorHex = '#34d399'; // High points (Lighter Green)
-                 else if (y > 1) colorHex = '#10b981'; // Mid Hills
-                 else if (y > -1) colorHex = '#059669'; // Low Hills
-                 else colorHex = '#065f46'; // Valleys
-             } 
+        // Create the column of cubes
+        for (let y = 0; y < height; y++) {
+            // Color Logic based on height within the column
+            const heightPct = y / height;
+            const color = new Color();
 
-             const color = new Color(colorHex);
-             
-             // Darken blocks below the surface to fake ambient occlusion/depth
-             if (y < surfaceY) {
-                 const depthFactor = (y - minBase) / (surfaceY - minBase);
-                 // Darker green base
-                 color.setHex(0x022c22).lerp(new Color(0x064e3b), depthFactor);
-             }
+            if (y === height - 1) {
+                // Top Cube - Bright Highlight
+                color.set('#ffffff');
+            } else if (heightPct > 0.6) {
+                // Upper section - Emerald
+                color.set('#10b981');
+            } else if (heightPct > 0.3) {
+                // Mid section - Teal
+                color.set('#0ea5e9');
+            } else {
+                // Base - Dark Blue/Slate
+                color.set('#0f172a');
+            }
 
-             c.push({ x, y, z, color });
+            c.push({
+                x: wx,
+                y: y * step, // Stack vertically
+                z: wz,
+                color
+            });
         }
       }
     }
@@ -53,13 +67,15 @@ export const DataScene: React.FC = () => {
   }, []);
 
   return (
-    <group ref={groupRef} position={[0, -2, 0]}>
+    <group ref={groupRef}>
+       {/* High-Performance Instanced Mesh for the Cubes */}
        <Instances range={cubes.length}>
-            {/* Size 1.0 ensures no gaps between voxels */}
-            <boxGeometry args={[1, 1, 1]} />
+            <boxGeometry args={[cubeSize, cubeSize, cubeSize]} />
             <meshStandardMaterial 
-                roughness={0.4} 
-                metalness={0.1} 
+                roughness={0.1} 
+                metalness={0.8} 
+                emissive="#10b981"
+                emissiveIntensity={0.1}
             />
             {cubes.map((data, i) => (
                 <Instance 
@@ -70,27 +86,11 @@ export const DataScene: React.FC = () => {
             ))}
        </Instances>
        
-       {/* Digital Uplink Beam */}
-       <mesh position={[0, 10, 0]}>
-            <cylinderGeometry args={[2, 10, 40, 32, 1, true]} />
-            <meshBasicMaterial color="#00FF88" transparent opacity={0.05} side={2} depthWrite={false} blending={2} />
-       </mesh>
-
-       {/* Floating Data Particles */}
-       <Instances range={30}>
-          <boxGeometry args={[0.3, 0.3, 0.3]} />
-          <meshBasicMaterial color="#00FF88" />
-          {Array.from({length: 30}).map((_, i) => (
-             <Instance 
-                key={i}
-                position={[
-                    (Math.random() - 0.5) * 20,
-                    6 + Math.random() * 6,
-                    (Math.random() - 0.5) * 20
-                ]}
-             />
-          ))}
-       </Instances>
+       {/* Grid Floor Outline */}
+       <gridHelper 
+         args={[gridSize * step + 4, gridSize, '#00FF88', '#1e293b']} 
+         position={[0, -0.1, 0]} 
+       />
     </group>
   );
 };

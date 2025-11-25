@@ -7,7 +7,6 @@ import {
   BufferAttribute, 
   MathUtils, 
   FogExp2, 
-  BackSide, 
   DoubleSide, 
   AdditiveBlending, 
   MeshBasicMaterial, 
@@ -21,31 +20,42 @@ import { Scanner } from './models/Scanner';
 import { DataScene } from './models/DataScene';
 import { Overlay } from './Overlay';
 
-// Simple reusable Tree component
+// Tropical Tree Component
 const ForestTree: React.FC<{ position: [number, number, number]; scale: number }> = ({ position, scale }) => {
   const group = useRef<Group>(null);
+  
+  // Randomize canopy rotation for variety
+  const rotationY = useMemo(() => Math.random() * Math.PI, []);
+
   return (
     <group ref={group} position={position} scale={scale}>
-      {/* Trunk */}
-      <mesh position={[0, 1, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.2, 0.4, 2, 8]} />
-        <meshStandardMaterial color="#3e2723" roughness={0.9} />
+      {/* Tall Slender Trunk */}
+      <mesh position={[0, 2, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.15, 0.25, 4, 6]} />
+        <meshStandardMaterial color="#4a3728" roughness={0.9} />
       </mesh>
-      {/* Foliage Layer 1 (Darker, Bottom) */}
-      <mesh position={[0, 2.2, 0]} castShadow receiveShadow>
-        <coneGeometry args={[1.8, 2.5, 16]} />
-        <meshStandardMaterial color="#064e3b" roughness={0.8} />
-      </mesh>
-      {/* Foliage Layer 2 (Mid) */}
-      <mesh position={[0, 3.5, 0]} castShadow receiveShadow>
-        <coneGeometry args={[1.4, 2.2, 16]} />
-        <meshStandardMaterial color="#065f46" roughness={0.8} />
-      </mesh>
-      {/* Foliage Layer 3 (Lighter, Top) */}
-      <mesh position={[0, 4.8, 0]} castShadow receiveShadow>
-        <coneGeometry args={[1.0, 2.0, 16]} />
-        <meshStandardMaterial color="#10b981" roughness={0.8} />
-      </mesh>
+      
+      {/* Tropical Canopy - Broad and Round */}
+      <group position={[0, 4, 0]} rotation={[0, rotationY, 0]}>
+          {/* Main Canopy Mass */}
+          <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
+            <dodecahedronGeometry args={[1.5, 0]} />
+            <meshStandardMaterial color="#15803d" roughness={0.8} flatShading />
+          </mesh>
+          {/* Secondary Lumps for irregular shape */}
+          <mesh position={[0.8, 0, 0.5]} scale={0.7} castShadow receiveShadow>
+            <dodecahedronGeometry args={[1.2, 0]} />
+            <meshStandardMaterial color="#16a34a" roughness={0.8} flatShading />
+          </mesh>
+           <mesh position={[-0.8, 0.2, -0.5]} scale={0.7} castShadow receiveShadow>
+            <dodecahedronGeometry args={[1.2, 0]} />
+            <meshStandardMaterial color="#14532d" roughness={0.8} flatShading />
+          </mesh>
+          <mesh position={[0, 1.2, 0]} scale={0.6} castShadow receiveShadow>
+            <dodecahedronGeometry args={[1.2, 0]} />
+            <meshStandardMaterial color="#22c55e" roughness={0.8} flatShading />
+          </mesh>
+      </group>
     </group>
   );
 };
@@ -62,39 +72,51 @@ const SceneContent: React.FC = () => {
   const colorSpace = useMemo(() => new Color('#000000'), []);
   const colorSky = useMemo(() => new Color('#00BFFF'), []); // Deep Sky Blue
   const colorForest = useMemo(() => new Color('#052e16'), []); // Deep Jungle Green
-  const colorData = useMemo(() => new Color('#000000'), []);
+  const colorData = useMemo(() => new Color('#020617'), []); // Darker Data Blue/Black
 
-  // Procedural Planet Texture (Vertex Colors)
-  const planetGeometry = useMemo(() => {
-      const geo = new SphereGeometry(18, 128, 128, 0, Math.PI * 2, 0, Math.PI/2);
-      const count = geo.attributes.position.count;
-      const colors = new Float32Array(count * 3);
-      const pos = geo.attributes.position;
-
-      const colorWater = new Color('#1e3a8a');
-      const colorSand = new Color('#d4b996');
-      const colorGreen = new Color('#065f46');
-      const colorSnow = new Color('#ffffff');
-
-      for(let i=0; i<count; i++) {
-          const x = pos.getX(i);
-          const y = pos.getY(i);
-          const z = pos.getZ(i);
-          
-          // Simple noise-like pattern based on position
-          const noise = Math.sin(x * 0.2) * Math.cos(z * 0.2) + Math.sin(y * 0.5);
-          
-          let c = colorWater;
-          if (noise > 0.8) c = colorSnow;
-          else if (noise > 0.3) c = colorGreen;
-          else if (noise > 0.15) c = colorSand;
-
-          colors[i*3] = c.r;
-          colors[i*3+1] = c.g;
-          colors[i*3+2] = c.b;
-      }
-      geo.setAttribute('color', new BufferAttribute(colors, 3));
-      return geo;
+  // Procedural Planet Texture (Vertex Colors) 
+  const planetGeometry = useMemo(() => { 
+    // Increase resolution for better terrain detail 
+    const geo = new SphereGeometry(18, 256, 256, 0, Math.PI * 2, 0, Math.PI/2); 
+    const count = geo.attributes.position.count; 
+    const colors = new Float32Array(count * 3); 
+    const pos = geo.attributes.position; 
+    const colorDeepWater = new Color('#002050'); 
+    // Darker Ocean 
+    const colorWater = new Color('#1e60a0'); 
+    // Lighter Ocean 
+    const colorSand = new Color('#eecfa1'); 
+    // Golden Sand 
+    const colorGreen = new Color('#15803d'); 
+    // Lush Green 
+    const colorForest = new Color('#064e3b'); // Deep Forest 
+    const colorMountain = new Color('#555555'); // Grey Mountain 
+    const colorSnow = new Color('#ffffff'); // White Snow 
+    
+    for(let i=0; i<count; i++) { 
+        const x = pos.getX(i); 
+        const y = pos.getY(i); 
+        const z = pos.getZ(i); 
+        // Multi-layered noise for organic continents 
+        // Layer 1: Large continents 
+        const n1 = Math.sin(x * 0.12) * Math.cos(z * 0.12) + Math.cos(y * 0.1); 
+        // Layer 2: Medium detail 
+        const n2 = Math.sin(x * 0.5) * Math.cos(y * 0.5) * 0.5; 
+        const noise = n1 + n2; // Range approx -2 to 2 
+        
+        let c = colorWater; 
+        if (noise > 1.4) c = colorSnow; 
+        else if (noise > 1.1) c = colorMountain; 
+        else if (noise > 0.4) c = colorForest; 
+        else if (noise > 0.1) c = colorGreen; 
+        else if (noise > -0.1) c = colorSand; 
+        else if (noise > -0.8) c = colorWater; 
+        else c = colorDeepWater; 
+        
+        colors[i*3] = c.r; colors[i*3+1] = c.g; colors[i*3+2] = c.b; 
+    } 
+    geo.setAttribute('color', new BufferAttribute(colors, 3)); 
+    return geo; 
   }, []);
 
   // Generate a random forest with a CLEAR PATH in the middle
@@ -115,23 +137,23 @@ const SceneContent: React.FC = () => {
     // --- L-Shaped Camera Path ---
     let targetX = 0;
     let targetY = 0;
-    let targetZ = 10; // Default Z start
+    let targetZ = 5; // Default Z start
 
     // Phase 1: Vertical Descent (Space -> Sky -> Forest)
     // 0% to 65% scroll maps to Y: 0 to -50
     if (scrollOffset < 0.65) {
         targetY = (scrollOffset / 0.65) * -50;
         targetX = 0;
-        targetZ = 10;
+        targetZ = 20;
     } 
     // Phase 2: Horizontal Pan (Forest -> Data)
-    // 65% to 100% scroll maps to X: 0 to 60 (Y stays at -50)
+    // 65% to 100% scroll maps to X: 0 to 35 (Y stays at -50)
     else {
         targetY = -50;
         const horizontalProgress = (scrollOffset - 0.65) / 0.35;
-        targetX = horizontalProgress * 60;
-        // Pull back significantly on Z to see the whole scene (10 -> 110)
-        targetZ = 10 + (horizontalProgress * 100); 
+        targetX = horizontalProgress * 35; // Pan right to 35
+        // Pull back on Z to see the wide data scene (10 -> 50)
+        targetZ = 10 + (horizontalProgress * 40); 
     }
     
     // Smooth Camera Movement
@@ -163,23 +185,20 @@ const SceneContent: React.FC = () => {
         scene.background = colorForest;
         scene.fog = new FogExp2(colorForest, 0.04); 
     } else {
-        // DATA
+        // DATA - Very low fog to see distance
         scene.background = colorForest.clone().lerp(colorData, (scrollOffset - 0.85) * 5);
-        scene.fog = new FogExp2(scene.background as Color, 0.05);
+        scene.fog = new FogExp2(scene.background as Color, 0.01);
     }
 
     // Airplane Animation
     if (airplaneRef.current) {
-        const flyProgress = scroll.range(1.5/5, 1/4); // Active during section 2
-        // Fly from -40 to +40
-        airplaneRef.current.position.x = (flyProgress * 80) - 40; 
-        // Banking animation
-        airplaneRef.current.rotation.z = -Math.PI / 12 + (Math.sin(state.clock.elapsedTime * 2) * 0.1);
+        const flyProgress = scroll.range(1.5/9, 1.5/9); // Adjusted for 9 pages
+        // Fly from -125 to +125 (Extended Path)
+        airplaneRef.current.position.x = (flyProgress * 250) - 125; 
         
-        // Bobbing + LOWERING POSITION
+        airplaneRef.current.rotation.z = -Math.PI / 12 + (Math.sin(state.clock.elapsedTime * 2) * 0.1);
         airplaneRef.current.position.y = -6 + Math.sin(state.clock.elapsedTime * 1.5) * 0.5;
         
-        // Update plane light
         if(planeLightRef.current) {
             planeLightRef.current.position.copy(airplaneRef.current.position);
             planeLightRef.current.position.y += 2;
@@ -189,62 +208,52 @@ const SceneContent: React.FC = () => {
 
     // Laser Beam Follows Plane
     if (laserRef.current && airplaneRef.current) {
-        laserRef.current.position.x = airplaneRef.current.position.x - 0.5;
-        laserRef.current.position.y = airplaneRef.current.position.y - 10; 
+        laserRef.current.position.x = airplaneRef.current.position.x;
+        laserRef.current.position.y = airplaneRef.current.position.y - 5; 
         laserRef.current.position.z = airplaneRef.current.position.z;
         
-        const laserOpacity = scroll.curve(1.8/5, 1/5);
+        const laserOpacity = scroll.curve(1.8/9, 1/9);
         (laserRef.current.material as MeshBasicMaterial).opacity = laserOpacity * 0.4;
     }
   });
 
   return (
     <>
-      {/* Global Lighting */}
-      <ambientLight intensity={0.7} />
-      <directionalLight position={[10, 20, 10]} intensity={1.5} castShadow shadow-bias={-0.0001} />
+     {/* Global Lighting */} 
+     <ambientLight intensity={0.4} /> 
+     <directionalLight position={[10, 10, 5]} intensity={1} castShadow /> 
+     
+     {/* --- SCENE 1: SPACE --- */} 
+     <group position={[0, -2, -30]}> 
+        <Stars radius={100} depth={50} count={5000} factor={4} saturation={0} fade speed={1} /> 
+        {/* Satellite */} 
+        <group position={[0, 5, 20]} rotation={[0.5, 0.5, 0]} scale={1.2}> 
+            <Float speed={2} rotationIntensity={0.5} floatIntensity={1}> 
+                <Satellite /> 
+            </Float> 
+        </group> 
+        <pointLight position={[-5, 5, 25]} intensity={5} color="white" distance={50} /> 
+        {/* Earth Hemisphere */} 
+        <mesh geometry={planetGeometry} rotation={[0.5, 0, 0]} position={[0, -8, 0]}> 
+            <meshStandardMaterial vertexColors roughness={0.8} metalness={0.1} flatShading={false} /> 
+        </mesh> 
 
-      {/* --- SCENE 1: SPACE (Y: 0) --- */}
-      <group position={[0, 0, 0]}>
-        <Stars radius={100} depth={50} count={7000} factor={4} saturation={0} fade speed={0.5} />
-        <pointLight position={[5, 5, 10]} intensity={2} color="white" />
-        
-        <spotLight position={[-5, 2, 10]} intensity={5} angle={0.6} penumbra={1} color="#ffffff" />
-
-        <pointLight position={[0, -10, -25]} intensity={4} color="#4488ff" distance={50} decay={1} />
-        <pointLight position={[0, -20, -20]} intensity={5} color="#0044aa" distance={60} decay={2} />
-
-        <Float speed={2} rotationIntensity={0.5} floatIntensity={1}>
-            <Satellite scale={0.8} rotation={[0.5, 0.5, 0]} />
-        </Float>
-        
-        <mesh position={[0, -14, -20]} rotation={[-Math.PI/2, 0, 0]} geometry={planetGeometry}>
-            <meshStandardMaterial vertexColors roughness={0.8} metalness={0.1} emissiveIntensity={0.6}
-  emissive={'#0a0a0a'} />
-        </mesh>
-        <mesh position={[0, -14, -20]} rotation={[-Math.PI/2, 0, 0]} scale={1.02}>
-            <sphereGeometry args={[18, 64, 64, 0, Math.PI * 2, 0, Math.PI/2]} />
-            <meshBasicMaterial color="#4488ff" transparent opacity={0.15} side={BackSide} depthWrite={false} blending={AdditiveBlending} />
-        </mesh>
-
-        <Cloud opacity={0.8} speed={0.1} bounds={[40, 4, 10]} segments={30} position={[0, -10, -5]} color="#ffffff" />
-      </group>
+        <Cloud position={[0, -15, 10]} opacity={0.8} speed={0.2} bounds={[20, 2, 5]} segments={20} /> 
+     </group>
+     
+     <Cloud opacity={0.9} speed={0.3} bounds={[40, 6, 10]} segments={50} position={[0, -18, -5]} color="#e0f2fe" />
+     <Cloud opacity={0.9} speed={0.3} bounds={[40, 6, 10]} segments={50} position={[0, -17, -5]} color="#e0f2fe" />
 
       {/* --- SCENE 2: SKY (Y: -25) --- */}
       <group position={[0, -25, 0]}>
-        <Cloud opacity={0.3} speed={0.2} bounds={[50, 4, 15]} segments={20} position={[0, 8, -60]} color="#ffffff" />
-        
-        <group ref={airplaneRef} position={[-40, 0, -25]}>
+        <group ref={airplaneRef} position={[-125, 0, -25]}>
             <Airplane scale={5} />
         </group>
         <pointLight ref={planeLightRef} intensity={1.5} distance={15} decay={2} />
-        
         <mesh ref={laserRef} rotation={[0, 0, 0]}>
             <coneGeometry args={[4, 18, 32, 1, true]} />
             <meshBasicMaterial color="#00FF88" transparent opacity={0} side={DoubleSide} blending={AdditiveBlending} depthWrite={false} />
         </mesh>
-
-        <Cloud opacity={0.9} speed={0.3} bounds={[40, 6, 10]} segments={50} position={[0, -10, -5]} color="#e0f2fe" />
       </group>
 
       {/* --- SCENE 3: FOREST (Y: -50) --- */}
@@ -254,19 +263,18 @@ const SceneContent: React.FC = () => {
                 <Scanner scale={1.5} rotation={[0.5, -0.5, 0]} />
              </Float>
         </group>
-
         <group position={[0, -5, 0]}>
              {trees.map((t, i) => (
                  <ForestTree key={i} position={[t.x, 0, t.z]} scale={t.scale} />
              ))}
         </group>
-        
         <Sparkles count={400} scale={25} size={8} speed={0.4} opacity={0.6} color="#00FF88" position={[0, 2, 0]} />
       </group>
 
       {/* --- SCENE 4: DATA/VOXELS --- */}
-      {/* Positioned to the right (X=60), flipped upright (rot 0), and moved down to align with floor */}
-      <group position={[60, -60, -40]} rotation={[0, 0, 0]} scale={2.5}>
+      {/* Positioned at X=35 to align with end of camera pan */}
+      <group position={[35, -60, 0]} rotation={[0, Math.PI, 0]} scale={1}>
+         <pointLight position={[0, 30, 0]} intensity={2} color="#00FF88" distance={60} />
          <DataScene />
       </group>
     </>
@@ -275,7 +283,7 @@ const SceneContent: React.FC = () => {
 
 export const Experience: React.FC = () => {
   return (
-    <ScrollControls pages={5} damping={0.3}>
+    <ScrollControls pages={9} damping={0.3}>
       <SceneContent />
       <Overlay />
     </ScrollControls>
